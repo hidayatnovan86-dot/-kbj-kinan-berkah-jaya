@@ -266,9 +266,22 @@ function cartHargaHtml(c){
   if(!b.promo || !b.lines[0].promo) return '<div style="font-size:12px;font-weight:800;color:#C89A1E">'+rp(c.harga)+'</div>';
   return '<div style="font-size:12px;font-weight:800;color:#C89A1E">'+rp(b.hp)+'<span class="pold">'+rp(c.harga)+'</span></div><div style="font-size:10px;color:#B45309;font-weight:700">🏷️ '+escHtml(b.promo.nama)+'</div>'+(b.note?'<div style="font-size:10px;color:#64748b">'+escHtml(b.note)+'</div>':'');
 }
-async function loadPromo(){
-  try{ var s=await db.collection('kbj_promo').get(); var a=[]; s.forEach(function(d){ var x=d.data(); x.id=d.id; a.push(x); }); promos=a; }
-  catch(e){ console.log('gagal load promo',e); promos=[]; }
+var _promoUnsub=null;
+function loadPromo(){
+  return new Promise(function(resolve){
+    var pertama=true;
+    function selesai(){ if(pertama){ pertama=false; resolve(); } }
+    try{
+      if(_promoUnsub){ _promoUnsub(); _promoUnsub=null; }
+      _promoUnsub=db.collection('kbj_promo').onSnapshot(function(s){
+        var a=[]; s.forEach(function(d){ var x=d.data(); x.id=d.id; a.push(x); });
+        var awal=pertama; promos=a;
+        if(awal){ selesai(); return; }
+        _promoSig=promos.filter(promoAktif).map(function(x){ return x.id; }).sort().join(',');
+        renderPromoBar(); render(); renderCart();
+      },function(e){ console.log('gagal load promo',e); promos=[]; selesai(); });
+    }catch(e){ console.log('gagal load promo',e); promos=[]; selesai(); }
+  });
 }
 function pad2(n){ return (n<10?'0':'')+n; }
 function fmtSisa(ms){ var t=Math.max(0,Math.floor(ms/1000)); var d=Math.floor(t/86400); t%=86400; var h=Math.floor(t/3600), m=Math.floor((t%3600)/60), s2=t%60; return {d:d,h:h,m:m,s:s2}; }
