@@ -81,6 +81,12 @@
 .quota i{display:block;height:100%;background:linear-gradient(90deg,#DC2626,#F97316)}
 .quota b{position:absolute;inset:0;text-align:center;font-size:9px;line-height:14px;color:white;font-weight:800;text-shadow:0 1px 1px rgba(0,0,0,.35)}
 </style>
+<link rel="manifest" href="manifest-toko.json">
+<meta name="theme-color" content="#0F2F6B">
+<link rel="icon" href="icon-toko-192.png">
+<link rel="apple-touch-icon" href="icon-toko-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 </head>
 <body>
 <div class="header">
@@ -628,6 +634,7 @@ async function checkoutKirim(){
   var detail=(document.getElementById('alamatDetail').value||'').trim();
   if(!document.getElementById('wilayahSelect').value){ alert('Pilih kecamatan dulu'); return; }
   if(!nama||!wa||!detail){ alert('Lengkapi Nama, No WA, dan Alamat dulu'); return; }
+  if(wa.replace(/\D/g,'').length<9){ alert('Nomor WA belum benar. Isi minimal 9 angka, contoh 081234567890'); return; }
   var btn=document.getElementById('btnKirim'); btn.disabled=true; btn.innerText='⏳ Mengirim...';
   try{
     var data=buildPesananData();
@@ -648,5 +655,6 @@ previewTrxId(); loadPengaturanToko(); loadWilayah(); loadPembayaran(); loadData(
 </script>
 
 
+<script>if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost")){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}</script>
 </body>
 </html>
