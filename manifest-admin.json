@@ -1,9 +1,9 @@
 {
- "id": "kbj-admin",
+ "id": "./admin.html",
  "name": "KBJ Admin",
  "short_name": "KBJ Admin",
  "start_url": "./admin.html",
- "scope": "./",
+ "scope": "./admin.html",
  "display": "standalone",
  "orientation": "portrait",
  "background_color": "#FFFFFF",

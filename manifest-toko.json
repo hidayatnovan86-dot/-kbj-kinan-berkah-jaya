@@ -1,9 +1,9 @@
 {
- "id": "kbj-toko",
+ "id": "./index.html",
  "name": "Kinan Berkah Jaya",
  "short_name": "KBJ Toko",
  "start_url": "./index.html",
- "scope": "./",
+ "scope": "./index.html",
  "display": "standalone",
  "orientation": "portrait",
  "background_color": "#FFFFFF",
