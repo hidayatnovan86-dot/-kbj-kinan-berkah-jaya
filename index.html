@@ -681,14 +681,20 @@ function buildWaPesan(d){
   L.push(''); L.push('Subtotal: '+rpf(d.subtotal)); if(d.hemat>0) L.push('Hemat promo: '+rpf(d.hemat));
   L.push('Ongkir: '+(d.ongkirPromo?'GRATIS':(d.ongkir===null?'dikonfirmasi admin':rpf(d.ongkir))));
   L.push('*TOTAL: '+rpf(d.total)+(d.ongkir===null?' (belum ongkir)':'')+'*'); L.push('');
-  L.push('Buka di Admin:'); L.push(urlHalaman('admin.html',d.trxId));
-  L.push('Cek status:'); L.push(urlHalaman('index.html',d.trxId)); L.push('');
+  L.push('Buka di Admin:'); L.push(urlHalaman('admin',d.trxId));
+  L.push('Cek status:'); L.push(urlHalaman('./',d.trxId)); L.push('');
   L.push('Bukti transfer saya kirim di chat ini 🙏');
   return L.join('\n');
 }
+function buildBuktiPesan(id,total){
+  return ['💳 *BUKTI PEMBAYARAN*','No: *'+id+'*','Total: *'+rpf(total)+'*','','Buka di Admin:',urlHalaman('admin',id),'','Bukti transfer saya lampirkan di chat ini 🙏'].join('\n');
+}
+function buildTanyaPesan(id,total){
+  return ['Halo, saya mau tanya pesanan *'+id+'*'+(total?' (total '+rpf(total)+')':'')+'.','','Buka di Admin:',urlHalaman('admin',id)].join('\n');
+}
 function buatStatusDoc(d){
   return { status:'Baru', dilihat:false, total:d.total, subtotal:d.subtotal, hemat:d.hemat||0, ongkir:d.ongkir, ongkirGratis:!!d.ongkirPromo, batasBayar:d.batasBayar, createdAt:Date.now(), updatedAt:Date.now(),
-    items:d.items.map(function(x){ var o={nama:x.nama, jumlah:x.jumlah, harga:x.harga, subtotal:x.subtotal}; if(x.satuan) o.satuan=x.satuan; if(x.promoNama) o.promoNama=x.promoNama; return o; }) };
+    items:d.items.map(function(x){ var o={nama:x.nama, jumlah:x.jumlah, harga:x.harga, subtotal:x.subtotal}; if(x.itemId) o.itemId=String(x.itemId); if(x.satuan) o.satuan=x.satuan; if(x.promoNama) o.promoNama=x.promoNama; return o; }) };
 }
 function sayaList(){ try{ return JSON.parse(localStorage.getItem('kbj_saya')||'[]'); }catch(e){ return []; } }
 function sayaTambah(id,total){ try{ var l=sayaList().filter(function(x){ return x.id!==id; }); l.unshift({id:id,total:total,t:Date.now()}); localStorage.setItem('kbj_saya',JSON.stringify(l.slice(0,30))); }catch(e){} }
@@ -701,7 +707,7 @@ function svInfo(d){
   if(st==='Menunggu bayar') return {t:'Menunggu pembayaran',bg:'#FEF3C7',c:'#92400E',big:'Pembayaran belum kami terima. Kirim bukti bayar lewat WhatsApp setelah membayar.',step:2,pay:true};
   if(st==='Lunas') return {t:'Pembayaran diterima',bg:'#DCFCE7',c:'#166534',big:'Terima kasih! Pembayaran sudah diterima dan pesanan sedang disiapkan.',step:3,pay:false};
   if(st==='Dikirim') return {t:'Sedang dikirim',bg:'#CFFAFE',c:'#155E75',big:'Pesanan Anda sedang dalam pengiriman.',step:4,pay:false};
-  if(st==='Selesai') return {t:'Selesai',bg:'#E2E8F0',c:'#334155',big:'Pesanan selesai. Terima kasih sudah berbelanja di Kinan Berkah Jaya 🙏',step:5,pay:false};
+  if(st==='Selesai') return {t:'Selesai',bg:'#E2E8F0',c:'#334155',big:'Pesanan selesai. Terima kasih sudah berbelanja di Kinan Berkah Jaya 🙏',step:6,pay:false};
   return {t:st,bg:'#E2E8F0',c:'#334155',big:'',step:1,pay:false};
 }
 var _svUnsub=null, _svTimer=null, _svData=null, _svId='';
@@ -716,16 +722,24 @@ function svRender(){
   var box=document.getElementById('svBody'); if(!box) return; var d=_svData;
   if(!d){ box.innerHTML='<div class="sv-card" style="text-align:center;color:#64748b">Pesanan tidak ditemukan. Periksa kembali tautannya.</div>'; return; }
   var i=svInfo(d), h='';
+  function stepper(){ var q=''; SV_LANGKAH.forEach(function(x,k){ var n=k+1, c=n<i.step?'done':(n===i.step?'now':''); q+='<div class="sv-st '+c+'"><div class="sv-dot">'+(n<i.step?'✓':n)+'</div><div><div class="l">'+x[0]+'</div><div class="d">'+x[1]+'</div></div></div>'; }); return q; }
+  var selesai=(d.status==='Selesai');
+  if(selesai){
+    var tg=d.updatedAt?new Date(d.updatedAt).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'}):'';
+    h+='<div class="sv-card" style="text-align:center"><div style="width:64px;height:64px;border-radius:50%;background:#10B981;color:#fff;font-size:34px;font-weight:900;display:grid;place-items:center;margin:4px auto 10px">✓</div><div style="font-size:18px;font-weight:900;color:#0A1F4D">Pesanan selesai</div><p class="sv-big" style="font-weight:600;font-size:13px;color:#475569">Terima kasih sudah berbelanja di Kinan Berkah Jaya 🙏</p><div class="sv-no" style="margin-top:8px">Nomor pesanan<b style="font-size:14px">'+escHtml(_svId)+'</b></div>'+(tg?'<div style="font-size:11px;color:#64748b;margin-top:2px">Selesai '+tg+'</div>':'')+(d.resi?'<div style="font-size:12px;color:#334155;margin-top:8px">Resi / pengiriman: <b>'+escHtml(d.resi)+'</b></div>':'')+'<details style="text-align:left;margin-top:12px"><summary style="font-size:12px;color:#0F2F6B;font-weight:700;cursor:pointer">Lihat riwayat pesanan</summary><div style="margin-top:12px">'+stepper()+'</div></details></div>';
+  } else {
   h+='<div class="sv-card"><div class="sv-no">Nomor pesanan<b>'+escHtml(_svId)+'</b></div><span class="sv-badge" style="background:'+i.bg+';color:'+i.c+'">'+i.t+'</span><p class="sv-big">'+i.big+'</p><div style="margin-top:14px">';
   if(i.cancel) h+='<div class="sv-st now"><div class="sv-dot" style="background:#DC2626">✕</div><div><div class="l">'+i.t+'</div><div class="d">'+(i.late?'Tidak dibayar sebelum batas waktu':'Dibatalkan oleh admin')+'</div></div></div>';
   else SV_LANGKAH.forEach(function(x,k){ var n=k+1, c=n<i.step?'done':(n===i.step?'now':''); h+='<div class="sv-st '+c+'"><div class="sv-dot">'+(n<i.step?'✓':n)+'</div><div><div class="l">'+x[0]+'</div><div class="d">'+x[1]+'</div></div></div>'; });
   h+='</div></div>';
+  if(d.status==='Dikirim'&&d.resi) h+='<div class="sv-card" style="background:#ECFEFF;border-color:#A5F3FC"><div style="font-size:12px;color:#155E75">Nomor resi / info pengiriman</div><div style="font-size:15px;font-weight:800;color:#0A1F4D;margin-top:2px">'+escHtml(d.resi)+'</div></div>';
+  }
   if(i.pay){
     h+='<div class="sv-pay"><div style="font-weight:800;font-size:14px">💳 Selesaikan pembayaran</div>';
     if(d.batasBayar) h+='<div style="font-size:12px;color:#92400E;margin-top:4px">Bayar sebelum batas waktu:</div><div class="sv-cd" id="svCd"></div>';
     if(payInfo&&payInfo.qris) h+='<img src="'+payInfo.qris+'" alt="QRIS" style="width:100%;max-width:240px;display:block;margin:8px auto;border-radius:10px;background:white">';
     if(payInfo&&payInfo.gopayNo) h+='<div style="font-size:13px;text-align:center">GoPay <b>'+escHtml(payInfo.gopayNo)+'</b>'+(payInfo.gopayNama?' a.n. '+escHtml(payInfo.gopayNama):'')+'</div>';
-    h+='<a class="sv-btn" style="background:#16A34A;color:white" target="_blank" rel="noopener" href="https://wa.me/'+(tokoSettings.wa||'6282332451479')+'?text='+encodeURIComponent('Halo, saya mau kirim bukti pembayaran pesanan *'+_svId+'*.')+'">💬 Kirim bukti bayar ke WhatsApp</a></div>';
+    h+='<a class="sv-btn" style="background:#16A34A;color:white" target="_blank" rel="noopener" href="https://wa.me/'+(tokoSettings.wa||'6282332451479')+'?text='+encodeURIComponent(buildBuktiPesan(_svId,_svData.total))+'">💬 Kirim bukti bayar ke WhatsApp</a></div>';
   }
   if(d.items&&d.items.length){
     h+='<div class="sv-card"><div style="font-weight:800;font-size:13px;margin-bottom:6px">Ringkasan pesanan</div>';
@@ -734,10 +748,61 @@ function svRender(){
     h+='<div class="sv-sum"><span>Ongkir</span><span style="'+(d.ongkirGratis?'color:#047857;font-weight:700':'')+'">'+(d.ongkirGratis?'GRATIS':(d.ongkir==null?'dikonfirmasi admin':rpf(d.ongkir)))+'</span></div>';
     h+='<div class="sv-sum sv-tot"><span>Total</span><span>'+rpf(d.total)+'</span></div></div>';
   }
+
+  if(selesai){
+    h+='<button type="button" class="sv-btn" style="background:#0F2F6B;color:#fff;margin-bottom:12px" onclick="beliLagi()">🔁 Beli lagi barang yang sama</button>';
+    h+=svPromoHtml();
+  }
   h+='<div style="background:#EFF6FF;border:1px solid #BFDBFE;color:#1E3A8A;border-radius:14px;padding:10px 12px;font-size:11px;line-height:1.5">🔒 Halaman ini hanya menampilkan status, barang, dan total. Nama, alamat, dan nomor WA tidak ditampilkan.</div>';
-  h+='<a class="sv-btn" style="background:white;border:1.5px solid #D6DEEA;color:#0F2F6B;margin-top:12px" target="_blank" rel="noopener" href="https://wa.me/'+(tokoSettings.wa||'6282332451479')+'?text='+encodeURIComponent('Halo, saya mau tanya pesanan *'+_svId+'*.')+'">Tanya admin lewat WhatsApp</a>';
+  h+='<a class="sv-btn" style="background:white;border:1.5px solid #D6DEEA;color:#0F2F6B;margin-top:12px" target="_blank" rel="noopener" href="https://wa.me/'+(tokoSettings.wa||'6282332451479')+'?text='+encodeURIComponent(buildTanyaPesan(_svId,_svData.total))+'">Tanya admin lewat WhatsApp</a>';
   box.innerHTML=h; svTick();
 }
+
+function svCartIds(p){
+  var out=[]; var vl=getVarianList(p); var shortId=(p.kode||p._id||'').toString();
+  if(vl.length>0){ vl.forEach(function(v,i){ out.push({cartId:(v.kode?String(v.kode):shortId+'-'+i), v:v, nama:p.nama+' - '+(v.nama||v.name)}); }); }
+  else out.push({cartId:shortId, v:null, nama:p.nama});
+  return out;
+}
+function svCari(it){
+  var hit=null;
+  allProducts.forEach(function(p){ svCartIds(p).forEach(function(e){ if(!hit && ((it.itemId&&e.cartId===it.itemId)||(!it.itemId&&e.nama===it.nama))) hit={p:p,e:e}; }); });
+  if(!hit) allProducts.forEach(function(p){ svCartIds(p).forEach(function(e){ if(!hit && e.nama===it.nama) hit={p:p,e:e}; }); });
+  return hit;
+}
+function beliLagi(){
+  if(!_svData||!_svData.items) return;
+  var agg={}, order=[];
+  _svData.items.forEach(function(it){ var k=it.itemId||it.nama; if(!agg[k]){ agg[k]={it:it,qty:0}; order.push(k); } agg[k].qty+=parseInt(it.jumlah)||0; });
+  var habis=[], kurang=[], ok=0;
+  order.forEach(function(k){
+    var a=agg[k], h=svCari(a.it);
+    if(!h){ habis.push(a.it.nama+' (sudah tidak dijual)'); return; }
+    var p=h.p, e=h.e, v=e.v;
+    var stok=stokNum(v?v.stok:p.stok); if(stok<=0){ habis.push(a.it.nama+' (stok habis)'); return; }
+    var exist=cart.find(function(c){ return c.itemId===e.cartId; });
+    var sudah=exist?exist.qty:0, boleh=Math.max(0,stok-sudah), q=Math.min(a.qty,boleh);
+    if(q<=0){ habis.push(a.it.nama+' (stok habis)'); return; }
+    if(q<a.qty) kurang.push(a.it.nama+' (hanya '+q+' tersedia)');
+    if(exist) exist.qty+=q;
+    else if(v) cart.push({stok:stok, itemId:e.cartId, nama:e.nama, harga:(getHargaV(v)||getHargaDasar(p)), img:getGambar(p), qty:q, varian:v.nama||v.name, varianNama:v.nama||v.name, varianKode:v.kode||'', kode:p.kode||'', satuan:getSatuan(p,v)});
+    else cart.push({stok:stok, itemId:e.cartId, nama:p.nama, harga:getHargaDasar(p), img:getGambar(p), qty:q, kode:p.kode||'', satuan:getSatuan(p,null)});
+    ok++;
+  });
+  if(!ok){ alert('Barang pada pesanan ini sedang tidak tersedia.'+(habis.length?'\n- '+habis.join('\n- '):'')); return; }
+  saveCart(); tutupStatus(); openCart();
+  var info=habis.concat(kurang); if(info.length) setTimeout(function(){ alert('Sebagian barang disesuaikan:\n- '+info.join('\n- ')); },300);
+}
+function svPromoHtml(){
+  var list=[]; allProducts.forEach(function(p){ if(list.length<4 && stokNum(p.stok)+getVarianList(p).reduce(function(a,v){ return a+stokNum(v.stok); },0)>0 && promoUntuk(p._id,p.kategori)) list.push(p); });
+  if(!list.length) return '';
+  var h='<div class="sv-card" style="margin-top:12px"><div style="font-weight:800;font-size:13px;margin-bottom:6px">🔥 Sedang promo</div>';
+  list.forEach(function(p){ var x=promoUntuk(p._id,p.kategori), hd=getHargaDasar(p);
+    h+='<div class="sv-it"><span>'+escHtml(p.nama)+'<br><small style="color:#B45309">'+(x.tipe==='flash'?'Flash sale':'Diskon '+x.persen+'%')+'</small></span><span style="text-align:right"><b>'+rp(hargaPromo(hd,x))+'</b><br><small style="color:#94a3b8;text-decoration:line-through">'+rp(hd)+'</small></span></div>'
+     +'<button type="button" class="sv-btn" style="height:36px;margin-top:2px;background:#fff;border:1.5px solid #D6DEEA;color:#0F2F6B" onclick="svTambah(\''+p._id+'\')">+ Tambah ke keranjang</button>'; });
+  return h+'</div>';
+}
+function svTambah(id){ tutupStatus(); quickAdd(id); }
 async function bukaStatus(id){
   _svId=id; _svData=null; document.getElementById('statusView').style.display='block'; document.body.style.overflow='hidden';
   document.getElementById('svBody').innerHTML='<div class="sv-card" style="text-align:center;color:#64748b">Memuat status...</div>';

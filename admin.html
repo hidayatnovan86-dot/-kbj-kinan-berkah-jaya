@@ -63,6 +63,45 @@ function kbjPctTxt(v){if(v==null||isNaN(v))return"-";return(Math.round(v*10)/10)
 function kbjRp(v){return v==null||v===""?"-":iu(v)}
 function kbjCodesOf(d){var a=[d.kode];(d.varian||[]).forEach(function(v){a.push(v.kode)});return a.filter(Boolean)}
 function kbjImagesOf(d){var a=Array.isArray(d.images)?d.images.filter(Boolean):[];if(!a.length&&d.imageUrl)a=[d.imageUrl];return a.slice(0,KBJ_MAX_IMG)}
+function kbjCropFoto(file,info){
+  return new Promise(function(resolve){
+    var S=600,img=null,rot=0,sc=1,mn=1,ox=0,oy=0,P2={};
+    var url=URL.createObjectURL(file);
+    var ov=document.createElement("div");
+    ov.style.cssText="position:fixed;inset:0;background:#0B1220;z-index:99999;display:flex;flex-direction:column;font-family:system-ui,sans-serif";
+    ov.innerHTML='<div style="color:#FDE68A;font-weight:800;font-size:14px;padding:14px 16px;text-align:center">Atur foto barang'+(info?' ('+info+')':'')+'</div>'
+     +'<div style="flex:1;display:grid;place-items:center;overflow:hidden"><div class="kbjfr" style="position:relative;width:min(88vw,58vh);aspect-ratio:1;overflow:hidden;background:#000;touch-action:none;border-radius:6px"><canvas width="600" height="600" style="position:absolute;inset:0;width:100%;height:100%"></canvas>'
+     +'<div style="position:absolute;inset:0;border:2px solid #fff;pointer-events:none;background-image:linear-gradient(rgba(255,255,255,.35) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.35) 1px,transparent 1px);background-size:33.333% 33.333%"></div></div></div>'
+     +'<div style="padding:10px 16px 18px;display:grid;gap:10px"><div style="display:flex;gap:10px;align-items:center;color:#fff;font-size:14px"><span>\u2212</span><input class="kbjzm" type="range" min="1" max="4" step="0.01" value="1" style="flex:1"><span>\uFF0B</span><button type="button" class="kbjrot" style="width:54px;height:36px;border-radius:10px;border:1.5px solid #D6DEEA;background:#fff;color:#334155;font-size:16px;cursor:pointer">\u27F3</button></div>'
+     +'<div style="display:flex;gap:10px"><button type="button" class="kbjbt" style="flex:1;height:44px;border-radius:12px;border:1.5px solid #D6DEEA;background:#fff;color:#334155;font-weight:800;cursor:pointer">Batal</button><button type="button" class="kbjok" style="flex:1;height:44px;border-radius:12px;border:none;background:#16A34A;color:#fff;font-weight:800;cursor:pointer">Pakai</button></div></div>';
+    var fr=ov.querySelector(".kbjfr"),cv=ov.querySelector("canvas"),cx=cv.getContext("2d"),zm=ov.querySelector(".kbjzm");
+    function dim(){return rot%2?[img.height,img.width]:[img.width,img.height]}
+    function clamp(){var d=dim(),w=d[0]*sc,h=d[1]*sc;ox=Math.min(0,Math.max(S-w,ox));oy=Math.min(0,Math.max(S-h,oy))}
+    function draw(){if(!img)return;clamp();cx.fillStyle="#000";cx.fillRect(0,0,S,S);cx.save();var d=dim();cx.translate(ox,oy);cx.scale(sc,sc);cx.translate(d[0]/2,d[1]/2);cx.rotate(rot*Math.PI/2);cx.drawImage(img,-img.width/2,-img.height/2);cx.restore()}
+    function fit(){var d=dim();mn=S/Math.min(d[0],d[1]);sc=mn;zm.min=mn;zm.max=mn*4;zm.value=sc;ox=(S-d[0]*sc)/2;oy=(S-d[1]*sc)/2;draw()}
+    function zoomTo(n,px,py){n=Math.max(mn,Math.min(mn*4,n));var k=n/sc;ox=px-(px-ox)*k;oy=py-(py-oy)*k;sc=n;zm.value=sc;draw()}
+    function done(v){try{URL.revokeObjectURL(url)}catch(e){}ov.remove();resolve(v)}
+    zm.oninput=function(){zoomTo(parseFloat(zm.value),S/2,S/2)};
+    ov.querySelector(".kbjrot").onclick=function(){rot=(rot+1)%4;fit()};
+    ov.querySelector(".kbjbt").onclick=function(){done(null)};
+    ov.querySelector(".kbjok").onclick=function(){
+      var out=cv.toDataURL("image/jpeg",0.72);
+      if(out.length>140000){var c2=document.createElement("canvas");c2.width=c2.height=480;c2.getContext("2d").drawImage(cv,0,0,480,480);out=c2.toDataURL("image/jpeg",0.6)}
+      done(out)};
+    fr.addEventListener("pointerdown",function(e){try{fr.setPointerCapture(e.pointerId)}catch(x){}P2[e.pointerId]=[e.clientX,e.clientY]});
+    fr.addEventListener("pointermove",function(e){
+      if(!P2[e.pointerId])return;var ids=Object.keys(P2),r=fr.getBoundingClientRect(),k=S/r.width;
+      if(ids.length===1){ox+=(e.clientX-P2[e.pointerId][0])*k;oy+=(e.clientY-P2[e.pointerId][1])*k;P2[e.pointerId]=[e.clientX,e.clientY];draw()}
+      else{var o=P2[ids[0]==e.pointerId?ids[1]:ids[0]],a=P2[e.pointerId],d0=Math.hypot(a[0]-o[0],a[1]-o[1]);P2[e.pointerId]=[e.clientX,e.clientY];a=P2[e.pointerId];var d1=Math.hypot(a[0]-o[0],a[1]-o[1]);
+        if(d0>0)zoomTo(sc*d1/d0,((a[0]+o[0])/2-r.left)*k,((a[1]+o[1])/2-r.top)*k)}});
+    ["pointerup","pointercancel"].forEach(function(n){fr.addEventListener(n,function(e){delete P2[e.pointerId]})});
+    fr.addEventListener("wheel",function(e){e.preventDefault();var r=fr.getBoundingClientRect(),k=S/r.width;zoomTo(sc*(e.deltaY<0?1.1:0.9),(e.clientX-r.left)*k,(e.clientY-r.top)*k)},{passive:false});
+    var im=new Image();
+    im.onload=function(){img=im;document.body.appendChild(ov);fit()};
+    im.onerror=function(){done(undefined)};
+    im.src=url;
+  })
+}
 async function kbjCompress(file){var d=await ec(file,640,0.6);if(d.length>140000)d=await ec(file,480,0.5);return d}
 async function kbjBatchUpdate(db,ops){
   for(var i=0;i<ops.length;i+=400){
@@ -101,6 +140,7 @@ function kbjSyncStatus(fs,o,extra){
   try{
     var d={status:o.status||"Baru",dilihat:true,total:parseInt(o.total!=null?o.total:o.subtotal)||0,subtotal:parseInt(o.subtotal)||0,hemat:parseInt(o.hemat)||0,ongkir:o.ongkir==null?null:o.ongkir,ongkirGratis:!!o.ongkirPromo,updatedAt:Date.now()};
     if(o.batasBayar)d.batasBayar=o.batasBayar;
+    if(o.resi)d.resi=String(o.resi);
     if(!d.batasBayar)delete d.batasBayar;
     d.items=(o.items||[]).map(function(x){var r={nama:x.nama||"",jumlah:parseInt(x.jumlah)||0,harga:parseInt(x.harga)||0,subtotal:parseInt(x.subtotal)||0};if(x.satuan)r.satuan=x.satuan;if(x.promoNama)r.promoNama=x.promoNama;return r});
     if(!o.createdAtMs&&!d.createdAt)d.createdAt=Date.now();
@@ -173,6 +213,7 @@ function KbjPesananDetail(p){
   var o=p.o,fs=p.fs;
   var a=P.useState(o.ongkir!=null?String(o.ongkir):""),ong=a[0],setOng=a[1];
   var b=P.useState(o.catatan||""),cat=b[0],setCat=b[1];
+  var rq=P.useState(o.resi||""),resi=rq[0],setResi=rq[1];
   var c=P.useState(false),busy=c[0],setBusy=c[1];
   var items=o.items||[];
   var sub=parseInt(o.subtotal)||0;
@@ -232,12 +273,16 @@ function KbjPesananDetail(p){
   function upd(data){if(kbjOffline()){alert("Tidak ada internet. Nyalakan data dulu lalu coba lagi.");return Promise.resolve()}setBusy(true);return fs.collection("kbj_pesanan").doc(o.id).update(data).then(function(){return true},function(e){alert("Gagal menyimpan: "+e.message);return false}).then(function(ok){setBusy(false);return ok})}
   function simpan(){var nOng=ong===""?null:ongkNum();upd({ongkir:nOng,total:sub+ongN,catatan:cat}).then(function(ok){if(ok)kbjSyncStatus(fs,Object.assign({},o,{ongkir:nOng,total:sub+ongN}),{ongkir:nOng,total:sub+ongN})})}
   function ongkNum(){return ongN}
+  function simpanResi(){var r=resi.trim();upd({resi:r}).then(function(ok){if(ok)kbjSyncStatus(fs,Object.assign({},o,{resi:r}),{resi:r})})}
   function chat(){
     var t="Halo "+(o.nama||"")+", pesanan Anda di Kinan Berkah Jaya ("+o.id+"):\n";
     items.forEach(function(x,i){var kd=kbjPesKode(x);t+=(i+1)+". "+(kd?"["+kd+"] ":"")+x.nama+" x"+x.jumlah+" = "+kbjRp(x.subtotal)+"\n"});
     t+="Subtotal: "+kbjRp(sub)+"\n";
     if(ong!=="")t+="Ongkir: "+kbjRp(ongN)+"\n";
-    t+="*Total: "+kbjRp(sub+ongN)+"*\nStatus: "+o.status+"\nTerima kasih.";
+    t+="*Total: "+kbjRp(sub+ongN)+"*\nStatus: "+o.status+"\n";
+    if(o.status==="Dikirim"){t+="Pesanan Anda sudah dikirim."+(resi.trim()?"\nNomor resi / info pengiriman: "+resi.trim():"")+"\n"}
+    else if(o.status==="Selesai"){t+="Pesanan sudah sampai."+(o.resi?"\nResi: "+o.resi:"")+"\n"}
+    t+="Terima kasih.";
     window.open("https://wa.me/"+kbjWaNo(o.wa)+"?text="+encodeURIComponent(t),"_blank")
   }
   function hapus(){if(o.stokDipotong){alert("Stok pesanan ini sudah dikurangi. Ubah status ke Batal dulu supaya stok kembali, lalu hapus.");return}if(!confirm("Hapus pesanan "+o.id+" permanen?"))return;fs.collection("kbj_pesanan").doc(o.id).delete().catch(function(e){alert("Gagal hapus: "+e.message)})}
@@ -264,6 +309,9 @@ function KbjPesananDetail(p){
       kbjH("div",null,kbjH("div",{style:lbl},"Ongkir (Rp)"),kbjIn({type:"number",inputMode:"numeric",value:ong,onChange:function(e){setOng(e.target.value)},style:{width:130}})),
       kbjH("div",{style:{flex:"1 1 200px"}},kbjH("div",{style:lbl},"Catatan"),kbjIn({value:cat,onChange:function(e){setCat(e.target.value)},placeholder:"Catatan internal"})),
       kbjH("button",{type:"button",disabled:busy,onClick:simpan,style:{height:40,padding:"0 16px",borderRadius:10,border:"none",background:"#0F2F6B",color:"#fff",fontWeight:700,cursor:"pointer"}},"Simpan")),
+    o.status==="Dikirim"?kbjH("div",{style:{display:"flex",gap:10,alignItems:"flex-end",flexWrap:"wrap",marginTop:10}},
+      kbjH("div",{style:{flex:"1 1 200px"}},kbjH("div",{style:lbl},"Nomor resi / info pengiriman"),kbjIn({value:resi,onChange:function(e){setResi(e.target.value)},placeholder:"Contoh: JNE 1234567890 atau kurir toko"})),
+      kbjH("button",{type:"button",disabled:busy,onClick:simpanResi,style:{height:40,padding:"0 16px",borderRadius:10,border:"none",background:"#0F2F6B",color:"#fff",fontWeight:700,cursor:"pointer"}},"Simpan resi")):(o.status==="Selesai"&&o.resi?kbjH("div",{style:{marginTop:10,fontSize:12,color:"#475569"}},"Resi: "+o.resi):null),
     kbjH("div",{style:{display:"flex",gap:6,flexWrap:"wrap",marginTop:12}},
       KBJ_PES_STATUS.map(function(st){var on=o.status===st;return kbjH("button",{key:st,type:"button",disabled:busy,onClick:function(){if(!on)ubahStatus(st)},style:{height:34,padding:"0 12px",borderRadius:999,border:"1.5px solid "+(on?"#0F2F6B":"#D6DEEA"),background:on?"#0F2F6B":"#fff",color:on?"#fff":"#334155",fontSize:12,fontWeight:700,cursor:"pointer"}},st)})),
     kbjH("div",{style:{display:"flex",gap:8,marginTop:12,flexWrap:"wrap"}},
@@ -1039,9 +1087,10 @@ function KbjBarangTab(p){
     if(room<=0){flash("Maksimal 5 foto");return}
     var take=files.slice(0,room);
     try{
-      flash("Mengompres "+take.length+" foto...");
+      flash("Membuka pemotong foto...");
       var out=[];
-      for(var i=0;i<take.length;i++)out.push(await kbjCompress(take[i]));
+      for(var i=0;i<take.length;i++){var cr;try{cr=await kbjCropFoto(take[i],take.length>1?(i+1)+" dari "+take.length:"")}catch(e){cr=undefined}if(cr===null)continue;out.push(cr===undefined?await kbjCompress(take[i]):cr)}
+      if(!out.length){flash("Foto dibatalkan");return}
       setForm(function(f){return Object.assign({},f,{images:f.images.concat(out).slice(0,KBJ_MAX_IMG)})});
       flash(files.length>room?"Hanya "+room+" foto ditambahkan (maks 5)":"Foto siap")
     }catch(e){flash("Gagal kompres gambar")}
